@@ -67,6 +67,15 @@ cd agy-quota-advisor
 
 After installing, open **Customizations / Plugins** in Antigravity and enable **Quota & Cost Advisor**.
 
+## Ask in Chat
+
+The bundled `quota-advisor` skill lets you check quota, cost, and model recommendations directly in chat:
+
+- *"Open the Quota & Cost Advisor panel"* — opens the interactive side panel.
+- *"How much quota do I have left?"* — reports your 5-hour and weekly limits, reset times, and current usage/cost.
+- *"Which model should I use for this coding task?"* — recommends the best active Gemini model (plus a cheaper alternative) for `routine`, `coding`, or `complex` work.
+- *"Sync the latest Google AI pricing"* — refreshes Gemini token rates from Google's public pricing docs.
+
 ## Verify It's Working
 
 1. **Run the tests:**
