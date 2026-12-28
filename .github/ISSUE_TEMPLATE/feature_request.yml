@@ -1,0 +1,11 @@
+name: Feature request
+description: Suggest an improvement for agy-quota-advisor
+labels: [enhancement]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Feature idea
+      description: Describe the feature and how it fits within the zero-risk, read-only design boundary.
+    validations:
+      required: true

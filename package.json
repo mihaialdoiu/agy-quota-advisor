@@ -1,0 +1,14 @@
+{
+  "name": "agy-quota-advisor",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "Zero-risk read-only Antigravity MCP App plugin for token usage, live Google AI pricing, quota headroom, and model selection.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

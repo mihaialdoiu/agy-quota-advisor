@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "quota_advisor": {
+      "command": "node",
+      "args": [
+        "--use-system-ca",
+        "${PLUGIN_ROOT}/src/server.mjs",
+        "--data-dir=${PLUGIN_DATA}"
+      ]
+    }
+  }
+}
