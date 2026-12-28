@@ -1,12 +1,12 @@
 <div align="center">
   <img src="./assets/logo.svg" alt="agy-quota-advisor logo" width="64" height="64" />
   <h1>agy-quota-advisor</h1>
-  <p>Zero-risk, read-only token usage, live Google AI pricing calculator, quota headroom tracker, and model selection advisor for Google Antigravity.</p>
+  <p>Read-only token usage, live Google AI pricing, quota headroom, and model recommendations for Google Antigravity.</p>
   <p>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/node-%3E%3D22.15-339933.svg" alt="Node >=22.15" />
     <img src="https://img.shields.io/badge/runtime%20deps-0-brightgreen.svg" alt="Zero runtime dependencies" />
-    <img src="https://img.shields.io/badge/mode-read--only%20%26%20allowlisted-informational.svg" alt="Read-only and allowlisted" />
+    <img src="https://img.shields.io/badge/mode-read--only-informational.svg" alt="Read-only" />
   </p>
 </div>
 
@@ -16,25 +16,18 @@
 
 ## Highlights
 
-- **Live Google AI Pricing Sync** — Anonymously fetches and validates current Gemini token rates (input, cache read, output, `>200K` long-context tiers, and scheduled cutovers) from `aistudio.google.com/docs/pricing` and `ai.google.dev/gemini-api/docs/pricing`, with atomic `0o600` caching (24h TTL), optional `pricing-overrides.json`, and a bundled offline fallback snapshot.
-- **5-Hour & Weekly Quota Headroom** — Shows both **5-Hour Limit** and **Weekly Limit** cards with remaining percentage, health bar, countdown, and exact local reset date/time. Status checks use the lowest remaining fraction across all windows so an exhausted weekly quota always triggers a warning.
-- **Dynamic Model Recommendations** — Discovers the active Gemini models enabled in your Antigravity build from `GetUserStatus` (falling back to Neon, Carbon, Hydrogen, and Helium when offline) and recommends the best model plus a strictly cheaper alternative for `Routine`, `Coding`, or `Complex` tasks.
-- **Per-Conversation, Per-Project & Per-Model Cost Breakdown** — Sorts usage by estimated USD cost descending with a responsive, auto-adjusting table layout and a collapsible **Model Rates & Headroom ($ / 1M tokens)** table.
-- **Accurate Historical Cost Ledger** — Extracts exact per-turn UTC timestamps from `steps[i].metadata.createdAt`, prices every turn by its own date and single-request context tier, merges multi-process ledger writes safely, and rolls older records beyond `5000` into `archivedByDay` totals.
-- **In-Antigravity MCP App + Chat Skill** — Renders directly in the side pane or left sidebar over stdio with zero open HTTP ports, plus a companion `quota-advisor` skill for chat queries.
+- **5-Hour & Weekly Quota Headroom** — Track remaining quota percentages, countdowns, and exact local reset dates/times across both windows.
+- **Live Google AI Pricing** — Automatically pulls current Gemini token rates (including cache discounts and long-context tiers) from Google's public pricing pages, with an offline fallback.
+- **Smart Model Recommendations** — Discovers the Gemini models currently available in your Antigravity build and suggests the best fit (plus a cheaper alternative) for `Routine`, `Coding`, or `Complex` tasks.
+- **Cost Breakdown** — See estimated token usage and cost sorted by **Conversation**, **Project**, or **Model**, with a collapsible unit-rates table.
+- **Native Side Panel + Chat Skill** — Opens directly in Antigravity's side pane or sidebar, and answers quota/cost questions in chat.
 
 ## Security & Privacy
 
-Built as a clean, non-invasive alternative to invasive UI-injection dashboards:
-
-| Excluded (Zero-Risk Boundary) | Included (Safe Native Design) |
-| :--- | :--- |
-| No `--remote-debugging-port` / CDP injection | Native sandboxed MCP App (`ui://quota-advisor/app.html`) |
-| No `app.asar` or `app_storage.json` patching | Standard `plugin.json` + stdio `mcp_config.json` |
-| No OS keychain / OAuth token access | Read-only loopback RPC (`127.0.0.1` only) |
-| No unsigned auto-updater | Manual git updates only |
-| No prompt or response text storage | Numeric token/cost/quota ledger (`0o600` atomic writes) |
-| No third-party runtime dependencies | Pure Node.js `>= 22.15` ESM built-ins only |
+- **Zero telemetry or data exfiltration** — Your usage stats, conversations, and project names never leave your machine.
+- **One outbound call only** — An anonymous HTTPS `GET` to Google's public pricing docs (`aistudio.google.com/docs/pricing` and `ai.google.dev/gemini-api/docs/pricing`). No credentials, cookies, or user data are sent.
+- **No prompts or credentials stored** — Only numeric token counts, timestamps, model names, and quota percentages are saved locally.
+- **Non-invasive & dependency-free** — Read-only MCP App built with pure Node.js built-ins. It never patches Antigravity, opens debug ports, or touches your OS keychain.
 
 > **Note:** Estimated USD figures are API-equivalent reference estimates based on public Google AI rates, not official billing statements.
 
@@ -52,30 +45,52 @@ cd agy-quota-advisor
 ./install.sh
 ```
 
-To remove the symlink later:
+To uninstall:
 
 ```sh
 ./install.sh --uninstall
 ```
 
-After linking, open **Customizations / Plugins** in Antigravity and enable **Quota & Cost Advisor**.
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/mihaialdoiu/agy-quota-advisor.git
+cd agy-quota-advisor
+.\install.ps1
+```
+
+`install.ps1` creates a directory junction (no Administrator privileges required). To uninstall:
+
+```powershell
+.\install.ps1 -Uninstall
+```
+
+After installing, open **Customizations / Plugins** in Antigravity and enable **Quota & Cost Advisor**.
+
+## Ask in Chat
+
+The bundled `quota-advisor` skill lets you check quota, cost, and model recommendations directly in chat:
+
+- *"Open the Quota & Cost Advisor panel"* — opens the interactive side panel.
+- *"How much quota do I have left?"* — reports your 5-hour and weekly limits, reset times, and current usage/cost.
+- *"Which model should I use for this coding task?"* — recommends the best active Gemini model (plus a cheaper alternative) for `routine`, `coding`, or `complex` work.
+- *"Sync the latest Google AI pricing"* — refreshes Gemini token rates from Google's public pricing docs.
 
 ## Verify It's Working
 
-1. **Run the test suite:**
+1. **Run the tests:**
    ```sh
    npm test
    ```
-   All unit, parser-fixture, privacy-projection, recommender, and stdio MCP smoke tests run via Node's built-in test runner.
 2. **Open the dashboard:**
    Click **`+`** in Antigravity's side pane and select **Quota & Cost** (or open it from the left sidebar).
 3. **Sync live pricing:**
-   Click **Sync Pricing** in the top-right corner of the panel. The pricing pill updates to `Pricing: Live (<count> · just now)`.
+   Click **Sync Pricing** in the top-right corner of the panel.
 
 ## Configuration
 
-- **`AGY_HIDE_TITLES=1`** — optional environment variable to replace conversation titles with anonymous `Session <shortId>` labels in the ledger and UI.
-- **`pricing-overrides.json`** — optional file inside the plugin data directory (`~/.gemini/antigravity/plugin_data/agy-quota-advisor/pricing-overrides.json`) to override individual model rates (precedence: `override > live > fallback`).
+- **`AGY_HIDE_TITLES=1`** — Optional env var to display anonymous `Session <id>` labels instead of conversation titles.
+- **`pricing-overrides.json`** — Optional file in `~/.gemini/antigravity/plugin_data/agy-quota-advisor/` (or `%USERPROFILE%\.gemini\antigravity\plugin_data\agy-quota-advisor\` on Windows) to override individual model rates.
 
 ## License
 
