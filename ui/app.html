@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quota &amp; Cost Advisor</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: var(--color-background-primary, #ffffff);
+      --bg-card: var(--color-background-secondary, #f6f8fa);
+      --bg-subtle: var(--color-background-tertiary, #eef2f6);
+      --fg: var(--color-text-primary, #111827);
+      --fg-muted: var(--color-text-secondary, #4b5563);
+      --fg-dim: var(--color-text-tertiary, #6b7280);
+      --border: var(--color-border-primary, #d8dee6);
+      --border-soft: var(--color-border-secondary, #e5e7eb);
+      --accent: var(--color-text-info, #0284c7);
+      --accent-bg: var(--color-background-info, #e0f2fe);
+      --ok: var(--color-text-success, #15803d);
+      --ok-bg: var(--color-background-success, #dcfce7);
+      --warn: var(--color-text-warning, #b45309);
+      --warn-bg: var(--color-background-warning, #fef3c7);
+      --bad: var(--color-text-danger, #b91c1c);
+      --bad-bg: var(--color-background-danger, #fee2e2);
+      --font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 10px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--color-background-primary, #0f172a);
+        --bg-card: var(--color-background-secondary, #162033);
+        --bg-subtle: var(--color-background-tertiary, #1e293b);
+        --fg: var(--color-text-primary, #f1f5f9);
+        --fg-muted: var(--color-text-secondary, #cbd5e1);
+        --fg-dim: var(--color-text-tertiary, #94a3b8);
+        --border: var(--color-border-primary, #2b3a55);
+        --border-soft: var(--color-border-secondary, #1f2d42);
+        --accent: var(--color-text-info, #38bdf8);
+        --accent-bg: var(--color-background-info, rgba(56, 189, 248, 0.16));
+        --ok: var(--color-text-success, #4ade80);
+        --ok-bg: var(--color-background-success, rgba(74, 222, 128, 0.14));
+        --warn: var(--color-text-warning, #fbbf24);
+        --warn-bg: var(--color-background-warning, rgba(251, 191, 36, 0.15));
+        --bad: var(--color-text-danger, #f87171);
+        --bad-bg: var(--color-background-danger, rgba(248, 113, 113, 0.16));
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-subtle);
+      color: var(--fg-muted);
+      white-space: nowrap;
+    }
+
+    .pill.live, .pill.healthy { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+    .pill.conserve, .pill.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+    .pill.low, .pill.exhausted, .pill.bad { background: var(--bad-bg); color: var(--bad); border-color: transparent; }
+    .pill.info { background: var(--accent-bg); color: var(--accent); border-color: transparent; }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button {
+      appearance: none;
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 550;
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--fg);
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--bg-subtle);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    button.active {
+      background: var(--accent-bg);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+
+    .rec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .seg {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .rec-model {
+      font-size: 13.5px;
+      font-weight: 650;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .rec-rationale {
+      color: var(--fg-muted);
+      font-size: 11.5px;
+      margin: 0;
+    }
+
+    .rec-alt {
+      margin-top: 5px;
+      font-size: 11px;
+      color: var(--fg-dim);
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--fg-dim);
+      margin: 0 0 6px 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+    }
+
+    .stat {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .stat-label {
+      font-size: 10.5px;
+      color: var(--fg-dim);
+    }
+
+    .stat-value {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 650;
+      margin: 2px 0;
+    }
+
+    .stat-sub {
+      font-size: 10.5px;
+      color: var(--fg-muted);
+      font-family: var(--mono);
+    }
+
+    .bar {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border-soft);
+      overflow: hidden;
+      margin: 5px 0 3px 0;
+    }
+
+    .bar > i {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      background: var(--ok);
+    }
+
+    .bar.conserve > i { background: var(--warn); }
+    .bar.low > i, .bar.exhausted > i { background: var(--bad); }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+
+    th, td {
+      padding: 5px 6px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-soft);
+      white-space: nowrap;
+    }
+
+    th {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--fg-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    td.num, th.num {
+      text-align: right;
+      font-family: var(--mono);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .banner {
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      background: var(--accent-bg);
+      color: var(--accent);
+    }
+
+    .banner.error {
+      background: var(--bad-bg);
+      color: var(--bad);
+    }
+
+    .empty {
+      color: var(--fg-dim);
+      font-size: 11.5px;
+      padding: 6px 0;
+    }
+
+    .foot {
+      font-size: 10.5px;
+      color: var(--fg-dim);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    details.collapsible summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+    }
+
+    details.collapsible summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.collapsible summary::before {
+      content: '▸';
+      font-size: 11px;
+      color: var(--fg-dim);
+      margin-right: 6px;
+      display: inline-block;
+      transition: transform 0.12s ease;
+    }
+
+    details.collapsible[open] summary::before {
+      content: '▾';
+    }
+
+    .summary-left {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .summary-title {
+      font-size: 11px;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--fg-dim);
+    }
+
+    details.collapsible[open] .table-wrap {
+      margin-top: 8px;
+    }
+
+    table.breakdown-table {
+      width: 100%;
+      table-layout: fixed;
+    }
+
+    table.breakdown-table th.num,
+    table.breakdown-table td.num {
+      white-space: nowrap;
+      width: 64px;
+    }
+
+    table.breakdown-table th.col-reqs,
+    table.breakdown-table td.col-reqs {
+      width: 44px;
+    }
+
+    table.breakdown-table th.col-tokens,
+    table.breakdown-table td.col-tokens {
+      width: 82px;
+    }
+
+    table.breakdown-table th.col-cache,
+    table.breakdown-table td.col-cache {
+      width: 48px;
+    }
+
+    table.breakdown-table th.col-cost,
+    table.breakdown-table td.col-cost {
+      width: 62px;
+    }
+
+    .cell-main {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+
+    .cell-sub {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 1px;
+      font-size: 10px;
+      color: var(--fg-dim);
+    }
+
+    .session-meta {
+      font-size: 10px;
+      color: var(--fg-dim);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="title-group">
+        <h1>Quota &amp; Cost Advisor</h1>
+        <span id="ls-pill" class="pill">Connecting…</span>
+        <span id="pricing-pill" class="pill">Pricing: —</span>
+      </div>
+      <div class="actions">
+        <button id="btn-refresh" type="button">Refresh</button>
+        <button id="btn-sync" type="button">Sync Pricing</button>
+      </div>
+    </header>
+
+    <div id="status-banner" class="banner" hidden></div>
+
+    <section class="card">
+      <div class="rec-head">
+        <span class="section-title" style="margin:0;">Recommended Model</span>
+        <div class="seg" role="group" aria-label="Task type">
+          <button type="button" data-task="routine">Routine</button>
+          <button type="button" data-task="coding" class="active">Coding</button>
+          <button type="button" data-task="complex">Complex</button>
+        </div>
+      </div>
+      <div id="rec-primary" class="rec-model">Waiting for telemetry…</div>
+      <p id="rec-rationale" class="rec-rationale">Read-only, zero-risk local view. No prompts or credentials are collected.</p>
+      <div id="rec-alt" class="rec-alt" hidden></div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Quota Headroom</h2>
+      <div id="quota-grid" class="grid">
+        <div class="empty">Loading quota groups…</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Token Usage &amp; Estimated Cost</h2>
+      <div id="usage-grid" class="grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="rec-head">
+        <span class="section-title" style="margin:0;">Cost Breakdown</span>
+        <div class="seg" role="group" aria-label="Breakdown view">
+          <button type="button" data-breakdown="conversations" class="active">Conversations</button>
+          <button type="button" data-breakdown="projects">Projects</button>
+          <button type="button" data-breakdown="models">Models</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="breakdown-table">
+          <thead id="breakdown-head"></thead>
+          <tbody id="breakdown-rows"></tbody>
+        </table>
+      </div>
+      <div id="breakdown-empty" class="empty" hidden>No usage recorded yet.</div>
+    </section>
+
+    <details class="card collapsible" id="rates-details">
+      <summary>
+        <span class="summary-left">
+          <span class="summary-title">Model Rates &amp; Headroom ($ / 1M tokens)</span>
+        </span>
+        <span id="rates-count" class="pill">—</span>
+      </summary>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Tier</th>
+              <th class="num">Input</th>
+              <th class="num">Cache</th>
+              <th class="num">Output</th>
+              <th>Source</th>
+              <th class="num">Quota</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="model-rows"></tbody>
+        </table>
+      </div>
+    </details>
+
+    <footer class="foot">
+      <span id="foot-source">Pricing docs: aistudio.google.com/docs/pricing &amp; ai.google.dev/gemini-api/docs/pricing</span>
+      <span id="foot-updated">—</span>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      const APP_INFO = { name: 'agy-quota-advisor', version: '0.1.0' };
+      const PROTOCOL_VERSION = '2026-01-26';
+
+      let nextId = 1;
+      const pending = new Map();
+      let currentTask = 'coding';
+      let currentBreakdown = 'conversations';
+      let currentReport = null;
+      let busy = false;
+
+      const el = id => document.getElementById(id);
+
+      function clear(node) {
+        while (node.firstChild) node.removeChild(node.firstChild);
+      }
+
+      function mk(tag, attrs = {}, text = null) {
+        const node = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (k === 'className') node.className = v;
+          else node.setAttribute(k, v);
+        }
+        if (text !== null && text !== undefined) node.textContent = String(text);
+        return node;
+      }
+
+      function fmtTokens(n) {
+        if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) return '0';
+        if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+        if (n >= 1e3) return (n / 1e3).toFixed(1) + 'k';
+        return String(Math.round(n));
+      }
+
+      function fmtRate(n) {
+        if (typeof n !== 'number' || !Number.isFinite(n)) return '—';
+        return n < 0.1 ? '$' + n.toFixed(3) : '$' + n.toFixed(2);
+      }
+
+      function fmtPct(v) {
+        if (typeof v !== 'number' || !Number.isFinite(v)) return '—';
+        return Math.round(v * 100) + '%';
+      }
+
+      function fmtResetDateTime(iso) {
+        if (!iso) return null;
+        const d = new Date(iso);
+        if (!Number.isFinite(d.getTime())) return null;
+        return d.toLocaleString(undefined, {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+      }
+
+      function fmtAge(ageMs) {
+        if (typeof ageMs !== 'number' || !Number.isFinite(ageMs)) return null;
+        const mins = Math.floor(ageMs / 60000);
+        if (mins < 1) return 'just now';
+        if (mins < 60) return mins + 'm ago';
+        const hrs = Math.floor(mins / 60);
+        if (hrs < 48) return hrs + 'h ago';
+        return Math.floor(hrs / 24) + 'd ago';
+      }
+
+      function showBanner(text, isError = false) {
+        const node = el('status-banner');
+        if (!text) {
+          node.hidden = true;
+          node.textContent = '';
+          return;
+        }
+        node.textContent = text;
+        node.className = isError ? 'banner error' : 'banner';
+        node.hidden = false;
+      }
+
+      function applyHostContext(ctx) {
+        if (!ctx || typeof ctx !== 'object') return;
+        if (ctx.theme === 'dark' || ctx.theme === 'light') {
+          document.documentElement.style.colorScheme = ctx.theme;
+        }
+        const vars = ctx.styles?.variables;
+        if (vars && typeof vars === 'object') {
+          for (const [k, v] of Object.entries(vars)) {
+            if (typeof k === 'string' && k.startsWith('--') && typeof v === 'string') {
+              document.documentElement.style.setProperty(k, v);
+            }
+          }
+        }
+      }
+
+      function renderUsageCard(label, bucket, subtitle = null) {
+        const card = mk('div', { className: 'stat' });
+        card.appendChild(mk('div', { className: 'stat-label' }, label));
+        card.appendChild(mk('div', { className: 'stat-value' }, bucket?.estimatedUsdFormatted || '—'));
+        const totalIn = (bucket?.uncachedInput || 0) + (bucket?.cacheRead || 0);
+        const sub = `${bucket?.requests || 0} req · ${fmtTokens(totalIn)} in / ${fmtTokens(bucket?.output || 0)} out`;
+        card.appendChild(mk('div', { className: 'stat-sub' }, sub));
+        if (typeof bucket?.cacheHitRate === 'number') {
+          card.appendChild(mk('div', { className: 'stat-sub' }, 'Cache hit: ' + fmtPct(bucket.cacheHitRate)));
+        }
+        if (subtitle) {
+          card.appendChild(mk('div', { className: 'session-meta', title: subtitle }, subtitle));
+        }
+        return card;
+      }
+
+      function renderBreakdown(report) {
+        document.querySelectorAll('[data-breakdown]').forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-breakdown') === currentBreakdown);
+        });
+        const thead = el('breakdown-head');
+        const tbody = el('breakdown-rows');
+        const empty = el('breakdown-empty');
+        clear(thead);
+        clear(tbody);
+
+        const usage = report?.usage || {};
+        const headRow = mk('tr');
+
+        if (currentBreakdown === 'projects') {
+          for (const [label, cls] of [['Project', ''], ['Chats', 'num col-reqs'], ['Reqs', 'num col-reqs'], ['Tokens', 'num col-tokens'], ['Cache', 'num col-cache'], ['Est. Cost', 'num col-cost']]) {
+            headRow.appendChild(mk('th', cls ? { className: cls } : {}, label));
+          }
+          thead.appendChild(headRow);
+          const rows = Array.isArray(usage.byProject) ? usage.byProject : [];
+          empty.hidden = rows.length > 0;
+          for (const p of rows) {
+            const tr = mk('tr');
+            tr.appendChild(mk('td', { className: 'cell-main', title: p.project }, p.project));
+            tr.appendChild(mk('td', { className: 'num col-reqs' }, String(p.conversationCount || 0)));
+            tr.appendChild(mk('td', { className: 'num col-reqs' }, String(p.requests || 0)));
+            tr.appendChild(mk('td', { className: 'num col-tokens' }, `${fmtTokens(p.totalInput)}/${fmtTokens(p.output)}`));
+            tr.appendChild(mk('td', { className: 'num col-cache' }, fmtPct(p.cacheHitRate)));
+            tr.appendChild(mk('td', { className: 'num col-cost' }, p.estimatedUsdFormatted || '—'));
+            tbody.appendChild(tr);
+          }
+          return;
+        }
+
+        if (currentBreakdown === 'models') {
+          for (const [label, cls] of [['Model', ''], ['Reqs', 'num col-reqs'], ['Input', 'num col-cache'], ['Cache', 'num col-cache'], ['Output', 'num col-cache'], ['Est. Cost', 'num col-cost']]) {
+            headRow.appendChild(mk('th', cls ? { className: cls } : {}, label));
+          }
+          thead.appendChild(headRow);
+          const rows = Array.isArray(usage.byModel) ? usage.byModel : [];
+          empty.hidden = rows.length > 0;
+          for (const m of rows) {
+            const tr = mk('tr');
+            tr.appendChild(mk('td', { className: 'cell-main', title: m.model }, m.model));
+            tr.appendChild(mk('td', { className: 'num col-reqs' }, String(m.requests || 0)));
+            tr.appendChild(mk('td', { className: 'num col-cache' }, fmtTokens(m.uncachedInput)));
+            tr.appendChild(mk('td', { className: 'num col-cache' }, fmtTokens(m.cacheRead)));
+            tr.appendChild(mk('td', { className: 'num col-cache' }, fmtTokens(m.output)));
+            tr.appendChild(mk('td', { className: 'num col-cost' }, m.estimatedUsdFormatted || '—'));
+            tbody.appendChild(tr);
+          }
+          return;
+        }
+
+        // Default: conversations sorted most expensive first
+        for (const [label, cls] of [['Conversation', ''], ['Reqs', 'num col-reqs'], ['Tokens', 'num col-tokens'], ['Cache', 'num col-cache'], ['Est. Cost', 'num col-cost']]) {
+          headRow.appendChild(mk('th', cls ? { className: cls } : {}, label));
+        }
+        thead.appendChild(headRow);
+        const rows = Array.isArray(usage.byConversation) ? usage.byConversation : [];
+        empty.hidden = rows.length > 0;
+        for (const c of rows) {
+          const tr = mk('tr');
+          const nameTd = mk('td');
+          nameTd.appendChild(mk('div', { className: 'cell-main', title: `${c.title} (${c.shortId})` }, c.title));
+          const sub = mk('div', { className: 'cell-sub' });
+          sub.appendChild(mk('span', { className: 'pill' }, c.project || 'Unassigned'));
+          sub.appendChild(mk('span', {}, c.shortId));
+          nameTd.appendChild(sub);
+          tr.appendChild(nameTd);
+          tr.appendChild(mk('td', { className: 'num col-reqs' }, String(c.requests || 0)));
+          tr.appendChild(mk('td', { className: 'num col-tokens' }, `${fmtTokens(c.totalInput)}/${fmtTokens(c.output)}`));
+          tr.appendChild(mk('td', { className: 'num col-cache' }, fmtPct(c.cacheHitRate)));
+          tr.appendChild(mk('td', { className: 'num col-cost' }, c.estimatedUsdFormatted || '—'));
+          tbody.appendChild(tr);
+        }
+      }
+
+      function renderReport(report) {
+        if (!report || typeof report !== 'object') return;
+        currentReport = report;
+        if (report.taskType) currentTask = report.taskType;
+
+        document.querySelectorAll('[data-task]').forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-task') === currentTask);
+        });
+
+        const lsPill = el('ls-pill');
+        if (report.lsAvailable) {
+          lsPill.className = 'pill live';
+          lsPill.textContent = report.plan?.planName ? `Live · ${report.plan.planName}` : 'Live LS';
+        } else {
+          lsPill.className = 'pill warn';
+          lsPill.textContent = 'Offline fallback';
+        }
+
+        const p = report.pricing || {};
+        const pPill = el('pricing-pill');
+        const age = fmtAge(p.ageMs);
+        if (p.mode === 'live') {
+          pPill.className = 'pill info';
+          pPill.textContent = `Pricing: Live (${p.liveModelCount}${age ? ` · ${age}` : ''})`;
+        } else {
+          pPill.className = 'pill';
+          pPill.textContent = 'Pricing: Bundled fallback';
+        }
+
+        // Recommendation
+        const recPrimary = el('rec-primary');
+        clear(recPrimary);
+        const primary = report.recommendation?.primary;
+        if (primary) {
+          recPrimary.appendChild(mk('span', {}, primary.label));
+          recPrimary.appendChild(mk('span', { className: 'pill info' }, primary.tier));
+          recPrimary.appendChild(mk('span', { className: `pill ${primary.status || 'unknown'}` },
+            primary.remainingPercent !== null ? `${primary.remainingPercent}% left` : primary.status));
+        } else {
+          recPrimary.textContent = 'No model recommendation available';
+        }
+        el('rec-rationale').textContent = report.recommendation?.rationale || '';
+        const alt = report.recommendation?.budgetAlternative;
+        const altNode = el('rec-alt');
+        if (alt) {
+          altNode.hidden = false;
+          altNode.textContent = `Lower-cost alternative: ${alt.label} (${alt.tier}, ${fmtRate(alt.blendedPer1M)}/1M blended${alt.remainingPercent !== null ? `, ${alt.remainingPercent}% left` : ''})`;
+        } else {
+          altNode.hidden = true;
+        }
+
+        // Quota groups (5-hour and weekly windows with exact local reset date/time)
+        const qGrid = el('quota-grid');
+        clear(qGrid);
+        const groups = Array.isArray(report.quotaGroups) ? report.quotaGroups : [];
+        if (!groups.length) {
+          qGrid.appendChild(mk('div', { className: 'empty' },
+            'No live quota groups returned. Rankings currently use official pricing & capability tier.'));
+        } else {
+          const appendQuotaCard = (title, pct, status, resetIn, resetAt) => {
+            const card = mk('div', { className: 'stat' });
+            card.appendChild(mk('div', { className: 'stat-label' }, title));
+            card.appendChild(mk('div', { className: 'stat-value' }, pct !== null && pct !== undefined ? `${pct}%` : '—'));
+            const bar = mk('div', { className: `bar ${status || ''}` });
+            const fill = mk('i');
+            fill.style.width = pct !== null && pct !== undefined ? `${Math.max(0, Math.min(100, pct))}%` : '0%';
+            bar.appendChild(fill);
+            card.appendChild(bar);
+            card.appendChild(mk('div', { className: 'stat-sub' },
+              resetIn ? `Resets in ${resetIn}` : (status || 'unknown')));
+            const exact = fmtResetDateTime(resetAt);
+            if (exact) {
+              card.appendChild(mk('div', { className: 'stat-sub', title: resetAt }, exact));
+            }
+            qGrid.appendChild(card);
+          };
+
+          for (const g of groups) {
+            const w5 = g.windows?.['5h'];
+            const ww = g.windows?.weekly;
+            if (w5 || ww) {
+              if (w5) {
+                appendQuotaCard(`${g.label || g.id} · 5-Hour Limit`, w5.remainingPercent, w5.status, w5.resetIn, w5.resetAt);
+              }
+              if (ww) {
+                appendQuotaCard(`${g.label || g.id} · Weekly Limit`, ww.remainingPercent, ww.status, ww.resetIn, ww.resetAt);
+              }
+            } else {
+              appendQuotaCard(g.label || g.id, g.remainingPercent, g.status, g.resetIn, g.resetAt);
+            }
+          }
+        }
+
+        // Usage & Cost
+        const uGrid = el('usage-grid');
+        clear(uGrid);
+        const activeConv = report.usage?.activeConversation;
+        const sessionLabel = activeConv
+          ? `${activeConv.title} (${activeConv.shortId})`
+          : (report.usage?.activeConversationId ? report.usage.activeConversationId.slice(0, 8) : null);
+        uGrid.appendChild(renderUsageCard('Current Session', report.usage?.session, sessionLabel));
+        uGrid.appendChild(renderUsageCard('Today (UTC)', report.usage?.today));
+        uGrid.appendChild(renderUsageCard('Last 7 Days', report.usage?.last7Days));
+        const br = report.burnRate || {};
+        const burnCard = mk('div', { className: 'stat' });
+        burnCard.appendChild(mk('div', { className: 'stat-label' }, 'Avg Turn Cost'));
+        burnCard.appendChild(mk('div', { className: 'stat-value' }, br.avgTurnCostFormatted || '—'));
+        burnCard.appendChild(mk('div', { className: 'stat-sub' },
+          br.avgTurnTokens ? `${fmtTokens(br.avgTurnTokens)} tok/req` : 'No turns recorded'));
+        uGrid.appendChild(burnCard);
+
+        renderBreakdown(report);
+
+        // Model table (collapsible)
+        const tbody = el('model-rows');
+        clear(tbody);
+        const models = Array.isArray(report.models) ? report.models : [];
+        el('rates-count').textContent = `${models.length} Gemini model${models.length === 1 ? '' : 's'}`;
+        for (const m of models) {
+          const tr = mk('tr');
+          tr.appendChild(mk('td', {}, m.label));
+          tr.appendChild(mk('td', {}, m.tier));
+          tr.appendChild(mk('td', { className: 'num' }, fmtRate(m.inputPer1M)));
+          tr.appendChild(mk('td', { className: 'num' }, fmtRate(m.cacheReadPer1M)));
+          tr.appendChild(mk('td', { className: 'num' }, fmtRate(m.outputPer1M)));
+          const srcTd = mk('td');
+          srcTd.appendChild(mk('span', { className: `pill ${m.rateSource === 'live' ? 'info' : ''}` }, m.rateSource));
+          tr.appendChild(srcTd);
+          tr.appendChild(mk('td', { className: 'num' }, m.remainingPercent !== null ? `${m.remainingPercent}%` : '—'));
+          const stTd = mk('td');
+          stTd.appendChild(mk('span', { className: `pill ${m.status || ''}` }, m.status || 'unknown'));
+          tr.appendChild(stTd);
+          tbody.appendChild(tr);
+        }
+
+        if (report.generatedAt) {
+          const d = new Date(report.generatedAt);
+          el('foot-updated').textContent = `Updated ${d.toLocaleTimeString()}`;
+        }
+      }
+
+      function rpcSend(method, params) {
+        return new Promise((resolve, reject) => {
+          const id = nextId++;
+          const timer = setTimeout(() => {
+            pending.delete(id);
+            reject(new Error(`Request timed out: ${method}`));
+          }, 30000);
+          pending.set(id, { resolve, reject, timer });
+          window.parent.postMessage({ jsonrpc: '2.0', id, method, params }, '*');
+        });
+      }
+
+      function rpcNotify(method, params) {
+        window.parent.postMessage({ jsonrpc: '2.0', method, params }, '*');
+      }
+
+      function setBusy(state) {
+        busy = state;
+        el('btn-refresh').disabled = state;
+        el('btn-sync').disabled = state;
+      }
+
+      async function callTool(name, args) {
+        if (busy) return;
+        setBusy(true);
+        try {
+          const res = await rpcSend('tools/call', { name, arguments: args || {} });
+          if (res?.structuredContent) {
+            renderReport(res.structuredContent);
+          }
+          if (name === 'sync_pricing' && res?.structuredContent?.lastSync) {
+            const s = res.structuredContent.lastSync;
+            if (s.synced) showBanner(`Synced ${s.loadedCount} live Gemini models from ${s.sourceUrl}.`);
+            else if (s.skipped) showBanner(`Pricing already fresh (${s.loadedCount} models).`);
+            else showBanner(`Pricing sync failed (${s.error || 'unknown'}). Keeping fallback/cached rates.`, true);
+          } else {
+            showBanner('');
+          }
+        } catch (err) {
+          showBanner(err?.message || 'Tool call failed', true);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      window.addEventListener('message', event => {
+        const msg = event.data;
+        if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0') return;
+
+        if (msg.id !== undefined && msg.id !== null && pending.has(msg.id)) {
+          const entry = pending.get(msg.id);
+          pending.delete(msg.id);
+          clearTimeout(entry.timer);
+          if (msg.error) entry.reject(new Error(msg.error.message || 'RPC error'));
+          else entry.resolve(msg.result);
+          return;
+        }
+
+        if (msg.method === 'ping' && msg.id !== undefined) {
+          window.parent.postMessage({ jsonrpc: '2.0', id: msg.id, result: {} }, '*');
+          return;
+        }
+        if (msg.method === 'ui/notifications/host-context-changed') {
+          applyHostContext(msg.params);
+          return;
+        }
+        if (msg.method === 'ui/notifications/tool-result') {
+          const data = msg.params?.structuredContent;
+          if (data) renderReport(data);
+        }
+      });
+
+      el('btn-refresh').addEventListener('click', () => {
+        void callTool('get_usage_and_quota', { task_type: currentTask });
+      });
+
+      el('btn-sync').addEventListener('click', () => {
+        void callTool('sync_pricing', { force: true, task_type: currentTask });
+      });
+
+      document.querySelectorAll('[data-task]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const task = btn.getAttribute('data-task');
+          if (!task) return;
+          currentTask = task;
+          void callTool('recommend_model', { task_type: task });
+        });
+      });
+
+      document.querySelectorAll('[data-breakdown]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const view = btn.getAttribute('data-breakdown');
+          if (!view) return;
+          currentBreakdown = view;
+          if (currentReport) renderBreakdown(currentReport);
+        });
+      });
+
+      async function boot() {
+        try {
+          const init = await rpcSend('ui/initialize', {
+            protocolVersion: PROTOCOL_VERSION,
+            appInfo: APP_INFO,
+            appCapabilities: {},
+          });
+          applyHostContext(init?.hostContext);
+          rpcNotify('ui/notifications/initialized', {});
+          if (!currentReport) {
+            void callTool('get_usage_and_quota', { task_type: currentTask });
+          }
+        } catch (err) {
+          showBanner(`Initialization failed: ${err?.message || 'unknown'}`, true);
+        }
+      }
+
+      void boot();
+    })();
+  </script>
+</body>
+</html>

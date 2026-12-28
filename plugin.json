@@ -1,0 +1,12 @@
+{
+  "name": "agy-quota-advisor",
+  "displayName": "Quota & Cost Advisor",
+  "version": "0.1.0",
+  "description": "Zero-risk read-only token usage, live Google AI pricing calculator, quota headroom tracker, and model selection advisor.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open the Quota & Cost Advisor panel",
+    "How much quota do I have left and which model should I use?",
+    "Sync the latest Google AI pricing and show my session cost breakdown"
+  ]
+}
